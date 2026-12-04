@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Augendiagramm Entstehung</title>
+<style>
+:root{--bg:#0a0e13;--panel:#10161e;--line:#223040;--text:#dde6ef;--muted:#8b9bb0;--accent:#ffd84d;}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{display:flex;flex-direction:column;height:100vh}
+header{display:flex;align-items:center;gap:16px;padding:10px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:20px;margin:0;font-weight:650}
+header p{margin:0;color:var(--muted);font-size:13px}
+header .sp{flex:1}
+.layout{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 380px}
+.stage{position:relative;display:flex;flex-direction:column;gap:10px;padding:12px;min-height:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;min-height:0}
+.panel.stream{flex:0 0 33%}
+.panel.eye{flex:1 1 auto}
+.phead{display:flex;gap:14px;align-items:center;padding:6px 12px;font-size:13px;color:var(--muted);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.phead b{color:var(--text);font-weight:600;font-size:14px}
+.phead .lg{display:inline-flex;align-items:center;gap:5px}
+.phead .sw{display:inline-block;width:18px;height:0;border-top:2px solid}
+.cwrap{position:relative;flex:1;min-height:0}
+.cwrap canvas{position:absolute;inset:0;width:100%;height:100%}
+#fly{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+aside{border-left:1px solid var(--line);overflow-y:auto;padding:12px 16px 24px;background:#0c1118}
+aside h3{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:18px 0 8px;font-weight:600}
+aside h3:first-child{margin-top:4px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+button{font:inherit;color:var(--text);background:#18222e;border:1px solid #2a3a4d;border-radius:7px;padding:7px 8px;cursor:pointer}
+button:hover{background:#1f2c3b}
+button.on{background:#ffd84d;color:#111;border-color:#ffd84d;font-weight:600}
+.steps button{font-size:13px;line-height:1.2;padding:7px 4px}
+.ex{background:#121b25;border:1px solid var(--line);border-radius:9px;padding:12px 13px;margin-top:10px}
+.ex h4{margin:0 0 6px;font-size:16px}
+.ex p{margin:0;font-size:14px}
+.task{margin-top:10px;border-left:3px solid var(--accent);padding:4px 0 4px 10px;font-size:14px}
+.task b{color:var(--accent);display:block;font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.tr{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tr.four{grid-template-columns:1.3fr 1.3fr 1fr 1fr}
+.ctl{margin:9px 0}
+.ctl label{display:flex;justify-content:space-between;font-size:13.5px}
+.ctl label span{color:var(--accent);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:#ffd84d}
+select{font:inherit;width:100%;background:#18222e;color:var(--text);border:1px solid #2a3a4d;border-radius:7px;padding:6px}
+.chk{display:flex;align-items:center;gap:8px;font-size:13.5px;margin:6px 0}
+.meas{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:13.5px}
+.meas div:nth-child(even){text-align:right;font-variant-numeric:tabular-nums;color:var(--text)}
+.meas div:nth-child(odd){color:var(--muted)}
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;font-size:13px}
+.legend div{display:flex;align-items:center;gap:7px}
+.hint{color:var(--muted);font-size:12px;margin-top:14px}
+kbd{background:#1b2633;border:1px solid #2a3a4d;border-radius:4px;padding:0 4px;font-size:11px}
+@media (max-width:900px){
+  body{height:auto}
+  .layout{grid-template-columns:1fr}
+  .stage{height:80vh;padding:8px}
+  aside{border-left:0;border-top:1px solid var(--line)}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Wie entsteht ein Augendiagramm?</h1>
+  <p>Überlagerung vieler Signalabschnitte von je 2 Bitdauern · Übertragungstechnik</p>
+  <div class="sp"></div>
+  <button id="fs" title="Vollbild (F)">⛶ Vollbild</button>
+</header>
+<div class="layout">
+  <section class="stage" id="stage">
+    <div class="panel stream">
+      <div class="phead"><b>① Signal am Empfänger (Zeitbereich)</b>
+        <span class="lg"><span class="sw" style="border-color:#6b7a8c;border-top-style:dashed"></span>Sendesignal (ideal)</span>
+        <span class="lg"><span class="sw" style="border-color:#ffd84d"></span>Empfangssignal</span>
+        <span class="lg"><span class="sw" style="border-color:#fff;border-top-style:dotted"></span>Abtastzeitpunkte</span>
+        <span class="lg">▭ aktueller Ausschnitt (2 T)</span>
+      </div>
+      <div class="cwrap"><canvas id="cs"></canvas></div>
+    </div>
+    <div class="panel eye">
+      <div class="phead"><b>② Augendiagramm: alle Ausschnitte übereinandergelegt</b><span id="cnt">0 Ausschnitte</span></div>
+      <div class="cwrap"><canvas id="ce"></canvas></div>
+    </div>
+    <canvas id="fly"></canvas>
+  </section>
+  <aside>
+    <h3>Lehrschritte</h3>
+    <div class="steps" id="steps"></div>
+    <div class="ex">
+      <h4 id="exT"></h4>
+      <p id="exP"></p>
+      <div class="task"><b>Beobachtungsauftrag</b><span id="exA"></span></div>
+    </div>
+
+    <h3>Ablauf</h3>
+    <div class="tr four">
+      <button id="play">⏸ Pause</button>
+      <button id="step" title="Einen Ausschnitt hinzufügen (→)">⏭ Einzeln</button>
+      <button id="turbo" title="1000 Ausschnitte sofort hinzufügen">+1000</button>
+      <button id="clr" title="Auge löschen (C)">Löschen</button>
+    </div>
+    <div class="ctl"><label>Geschwindigkeit <span id="speedV"></span></label><input type="range" id="speed" min="0" max="100" step="1"></div>
+
+    <h3>Übertragungskanal</h3>
+    <div class="ctl"><label><i style="font-style:normal">Bandbreite f<sub>g</sub> / f<sub>Bit</sub></i> <span id="fgV"></span></label><input type="range" id="fg" min="0" max="100" step="1"></div>
+    <div class="ctl"><label>Rauschen (Effektivwert) <span id="noiseV"></span></label><input type="range" id="noise" min="0" max="0.4" step="0.005"></div>
+    <div class="ctl"><label>Jitter (Effektivwert) <span id="jitV"></span></label><input type="range" id="jit" min="0" max="0.15" step="0.0025"></div>
+
+    <h3>Darstellung</h3>
+    <select id="mode">
+      <option value="pattern">Farbig nach Bitübergang</option>
+      <option value="heat">Häufigkeit (Farbskala)</option>
+      <option value="phosphor">Oszilloskop (grün)</option>
+    </select>
+    <label class="chk"><input type="checkbox" id="ideal"> Ideales Sendesignal einblenden</label>
+    <label class="chk"><input type="checkbox" id="fly1"> Ausschnitte fliegen lassen (bei langsamem Tempo)</label>
+    <label class="chk"><input type="checkbox" id="meas"> Messhilfen (Augenhöhe, Augenbreite, Verteilung)</label>
+    <label class="chk"><input type="checkbox" id="auto"> Auge bei Parameteränderung neu aufbauen</label>
+
+    <h3>Bitübergänge (Farben)</h3>
+    <div class="legend" id="legend"></div>
+
+    <h3>Messwerte</h3>
+    <div class="meas" id="measBox"></div>
+
+    <p class="hint">Tasten: <kbd>Leertaste</kbd> Start/Pause · <kbd>→</kbd> Einzelschritt · <kbd>C</kbd> Löschen · <kbd>1</kbd>–<kbd>6</kbd> Lehrschritte · <kbd>F</kbd> Vollbild</p>
+  </aside>
+</div>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const VMAX=1.6, S=48, N=2*S+1, VS=8, MAXSTORE=20000;
+const TYPE_COL=['#4ea1ff','#7ee36b','#ff6b8b','#ffd84d']; // 0→0, 0→1, 1→0, 1→1
+const TYPE_NAME=['0 → 0 (bleibt Low)','0 → 1 (steigend)','1 → 0 (fallend)','1 → 1 (bleibt High)'];
+const TYPE_RGB=TYPE_COL.map(h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16)));
+const P={fg:3,noise:0,jitter:0,speed:11,mode:'pattern',ideal:true,measure:false,fly:true,autoclear:true};
+const rate=()=>0.3*Math.pow(10,P.speed*0.0375);
+const tauUI=()=>1/(2*Math.PI*P.fg);
+const delay=()=>1.678*tauUI();      // 50%-Verzögerung zweier RC-Glieder
+const clamp=(x,a,b)=>x<a?a:x>b?b:x;
+function gauss(){let u=0;while(!u)u=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*Math.random());}
+
+/* ---------- Signalgenerator: NRZ ±1 V, Jitter, 2× RC-Tiefpass, Rauschen ---------- */
+let chunks=[],base=0,genK=0,f1=-1,f2=-1,nz=0;
+let tNow=3,nextTrace=2,playing=true,cutCount=0,lastCut=null,stepFly=false;
+const chunk=k=>chunks[k-base];
+function ensureMeta(k){while(base+chunks.length<=k)chunks.push({b:Math.random()<.5?1:0,j:clamp(gauss()*P.jitter,-.45,.45),ideal:null,y:null,s:null});}
+function genBit(){
+  const k=genK;ensureMeta(k+1);
+  const c=chunk(k),cp=k-1>=base?chunk(k-1):null,cn=chunk(k+1),bp=cp?cp.b:c.b;
+  const a=1-Math.exp(-1/(S*tauUI()));
+  const an=1-Math.exp(-1/(S*0.04)),ns=P.noise*Math.sqrt((2-an)/an);
+  c.s=[f1,f2,nz];c.ideal=new Float32Array(S);c.y=new Float32Array(S);
+  for(let i=0;i<S;i++){
+    const t=i/S;let b=c.b;
+    if(t<c.j)b=bp;else if(t>=1+cn.j)b=cn.b;
+    const x=b?1:-1;c.ideal[i]=x;
+    f1+=a*(x-f1);f2+=a*(f1-f2);nz+=an*(gauss()*ns-nz);
+    c.y[i]=f2+nz;
+  }
+  genK++;
+}
+function ensureGen(){while(genK<=tNow+5)genBit();}
+function rollback(){ // neue Parameter ab dem nächsten noch nicht gezeigten Bit
+  const k0=Math.max(base+2,Math.floor(tNow)+1);
+  if(k0<genK){[f1,f2,nz]=chunk(k0).s;chunks.length=k0-base;genK=k0;}
+  nextTrace=Math.max(nextTrace,k0+1);
+}
+function trim(){const keep=Math.floor(Math.min(tNow-VS-3,nextTrace-4));if(keep>base+30){chunks.splice(0,keep-base);base=keep;}}
+function getY(t){
+  const k=Math.floor(t),c=chunk(k);if(!c||!c.y)return 0;
+  const x=(t-k)*S,i=Math.floor(x),f=x-i,y0=c.y[i];
+  const y1=i+1<S?c.y[i+1]:(chunk(k+1)&&chunk(k+1).y?chunk(k+1).y[0]:y0);
+  return y0+(y1-y0)*f;
+}
+
+/* ---------- Ausschnitte ---------- */
+let fliers=[];
+function cutTrace(k,fly){
+  const d=delay(),tr=new Float32Array(N),t0=k-.5+d;
+  for(let i=0;i<N;i++)tr[i]=getY(t0+i/S);
+  const bp=chunk(k-1).b,b=chunk(k).b,bn=chunk(k+1).b;
+  const it={tr,ta:bp*2+b,tb:b*2+bn,b,bn,bits:''+bp+b+bn,id:++cutCount};
+  lastCut={k,d,it};
+  if(fly){
+    const g=streamGeom,r=rate();
+    fliers.push({it,t0:performance.now(),dur:clamp(750/r,450,1100),
+      src:{x:sOff.x+g.L+(k-.5+d-(tNow-VS))/VS*g.pw,y:sOff.y+g.T,w:2/VS*g.pw,h:g.ph}});
+  }else deposit(it);
+}
+
+/* ---------- Augen-Akkumulator ---------- */
+let PX=56,PY=12,PW=0,PH=0,cnt,Rb,Gb,Bb,maxCnt=0,img,offC=document.createElement('canvas'),offX=offC.getContext('2d'),dirty=true;
+let store=new Array(MAXSTORE),ring=0,lastDep=null,lastDepT=0;
+const HB=96;let h1=new Float32Array(HB),h0=new Float32Array(HB),st;
+function statReset(){st={n:0,n1:0,n0:0,s1:0,q1:0,s0:0,q0:0,min1:Infinity,max0:-Infinity,err:0,nc:0,sc:0,qc:0,cmin:Infinity,cmax:-Infinity};h1.fill(0);h0.fill(0);}
+statReset();
+function statAdd(it){
+  const v=it.tr[S];st.n++;
+  const bin=clamp(Math.floor((v+VMAX)/(2*VMAX)*HB),0,HB-1);
+  if(it.b){st.n1++;st.s1+=v;st.q1+=v*v;if(v<st.min1)st.min1=v;if(v<0)st.err++;h1[bin]++;}
+  else{st.n0++;st.s0+=v;st.q0+=v*v;if(v>st.max0)st.max0=v;if(v>=0)st.err++;h0[bin]++;}
+  if(it.b!==it.bn){
+    for(let i=S;i<2*S;i++){const a=it.tr[i],c=it.tr[i+1];
+      if((a<0)!==(c<0)){const tc=(i+a/(a-c))/S;st.nc++;st.sc+=tc;st.qc+=tc*tc;if(tc<st.cmin)st.cmin=tc;if(tc>st.cmax)st.cmax=tc;break;}}
+  }
+}
+function raster(it){
+  const W=PW,H=PH;if(!W)return;
+  const tr=it.tr,cl=TYPE_RGB[it.ta],cr=TYPE_RGB[it.tb];let prev=0;
+  for(let c=0;c<=W;c++){
+    const x=c/W*(N-1);let i0=x|0;if(i0>N-2)i0=N-2;
+    const f=x-i0,v=tr[i0]+(tr[i0+1]-tr[i0])*f,r=(VMAX-v)/(2*VMAX)*H;
+    if(c>0){
+      const col=c-1,rgb=col<W/2?cl:cr;
+      let a=Math.floor(Math.min(prev,r)),b=Math.floor(Math.max(prev,r));if(a<0)a=0;if(b>H-1)b=H-1;
+      for(let row=a;row<=b;row++){const idx=row*W+col,n=++cnt[idx];if(n>maxCnt)maxCnt=n;Rb[idx]+=rgb[0];Gb[idx]+=rgb[1];Bb[idx]+=rgb[2];}
+    }
+    prev=r;
+  }
+}
+function deposit(it){store[ring%MAXSTORE]=it;ring++;raster(it);statAdd(it);lastDep=it;lastDepT=performance.now();dirty=true;}
+function allocEye(){
+  const n=PW*PH;cnt=new Float32Array(n);Rb=new Float32Array(n);Gb=new Float32Array(n);Bb=new Float32Array(n);maxCnt=0;
+  offC.width=PW;offC.height=PH;img=offX.createImageData(PW,PH);
+  const m=Math.min(ring,MAXSTORE);for(let i=ring-m;i<ring;i++)raster(store[i%MAXSTORE]);dirty=true;
+}
+function clearEye(){
+  if(cnt){cnt.fill(0);Rb.fill(0);Gb.fill(0);Bb.fill(0);}
+  maxCnt=0;ring=0;fliers=[];lastDep=null;lastCut=null;statReset();dirty=true;
+}
+const HEAT=(()=>{const s=[[0,20,30,110],[.25,40,70,220],[.5,0,200,210],[.75,250,220,60],[1,255,255,255]],l=new Uint8Array(768);
+  for(let i=0;i<256;i++){const t=i/255;let j=0;while(j<s.length-2&&t>s[j+1][0])j++;const a=s[j],b=s[j+1],f=(t-a[0])/(b[0]-a[0]);
+    for(let c=0;c<3;c++)l[i*3+c]=Math.round(a[c+1]+(b[c+1]-a[c+1])*f);}return l;})();
+function renderImg(){
+  const d=img.data,n=PW*PH,lm=1/Math.log1p(Math.max(1,maxCnt)),m=P.mode;
+  for(let i=0;i<n;i++){
+    const c=cnt[i],o=i*4;if(c===0){d[o+3]=0;continue;}
+    const b=Math.log1p(c)*lm;
+    if(m==='heat'){const li=(b*255|0)*3;d[o]=HEAT[li];d[o+1]=HEAT[li+1];d[o+2]=HEAT[li+2];}
+    else if(m==='phosphor'){d[o]=40*b;d[o+1]=70+185*b;d[o+2]=60*b;}
+    else{const s=(.35+.65*b)/c;d[o]=Rb[i]*s;d[o+1]=Gb[i]*s;d[o+2]=Bb[i]*s;}
+    d[o+3]=255;
+  }
+  offX.putImageData(img,0,0);
+}
+
+/* ---------- Canvas & Geometrie ---------- */
+const cs=$('cs'),ce=$('ce'),cf=$('fly'),sx=cs.getContext('2d'),ex=ce.getContext('2d'),fx=cf.getContext('2d');
+let dpr=1,sW=0,sH=0,eW=0,eH=0,fW=0,fH=0,sOff={x:0,y:0},eOff={x:0,y:0},streamGeom={L:52,T:26,pw:100,ph:100};
+function fit(c){const r=c.getBoundingClientRect();c.width=Math.round(r.width*dpr);c.height=Math.round(r.height*dpr);return r;}
+function resize(){
+  dpr=window.devicePixelRatio||1;
+  const st0=$('stage').getBoundingClientRect(),rs=fit(cs),re=fit(ce),rf=fit(cf);
+  sW=rs.width;sH=rs.height;eW=re.width;eH=re.height;fW=rf.width;fH=rf.height;
+  sOff={x:rs.left-st0.left,y:rs.top-st0.top};eOff={x:re.left-st0.left,y:re.top-st0.top};
+  streamGeom={L:52,T:26,pw:Math.max(50,sW-52-14),ph:Math.max(30,sH-26-22)};
+  const nPW=Math.max(60,Math.floor(eW-PX-80)),nPH=Math.max(60,Math.floor(eH-PY-38));
+  if(nPW!==PW||nPH!==PH){PW=nPW;PH=nPH;allocEye();}
+}
+new ResizeObserver(resize).observe($('stage'));
+
+function dashLine(ctx,x1,y1,x2,y2,dash,col,w){ctx.save();ctx.setLineDash(dash);ctx.strokeStyle=col;ctx.lineWidth=w||1;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.restore();}
+
+function drawStream(){
+  const c=sx,{L,T,pw,ph}=streamGeom;
+  c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,sW,sH);
+  const t0=tNow-VS,X=t=>L+(t-t0)/VS*pw,Y=v=>T+(VMAX-v)/(2*VMAX)*ph,d=delay(),r=rate();
+  c.font='12px system-ui';c.textAlign='right';c.textBaseline='middle';
+  for(let v=-1.5;v<=1.51;v+=.5){c.strokeStyle=v===0?'#2a394b':'#18222d';c.beginPath();c.moveTo(L,Y(v));c.lineTo(L+pw,Y(v));c.stroke();}
+  c.fillStyle='#8b9bb0';[[1,'+1 V'],[0,'0 V'],[-1,'−1 V']].forEach(([v,s])=>c.fillText(s,L-6,Y(v)));
+  c.save();c.beginPath();c.rect(L,0,pw,T+ph+2);c.clip();
+  // Bitraster und Bitwerte
+  c.textAlign='center';c.font='600 14px system-ui';
+  for(let k=Math.floor(t0);k<=Math.ceil(tNow);k++){
+    if(k<base)continue;const x=X(k);
+    c.strokeStyle='#1d2835';c.beginPath();c.moveTo(x,T);c.lineTo(x,T+ph);c.stroke();
+    if(k+.5<=tNow&&r<60){const ch=chunk(k);if(ch){c.fillStyle=ch.b?'#ffd84d':'#7fb6ff';c.fillText(ch.b,X(k+.5),T-12);}}
+  }
+  // Abtastzeitpunkte
+  if(r<60)for(let k=Math.floor(t0-d);k<=tNow;k++){const x=X(k+.5+d);if(x>L&&x<L+pw)dashLine(c,x,T,x,T+ph,[2,4],'rgba(255,255,255,.28)');}
+  // Ideales Sendesignal
+  if(P.ideal){
+    c.save();c.setLineDash([5,4]);c.strokeStyle='#6b7a8c';c.lineWidth=1.3;c.beginPath();let first=true;
+    for(let k=Math.max(base,Math.floor(t0));k<=tNow;k++){const ch=chunk(k);if(!ch||!ch.ideal)continue;
+      for(let i=0;i<S;i++){const t=k+i/S;if(t<t0||t>tNow)continue;const x=X(t),y=Y(ch.ideal[i]*.97);if(first){c.moveTo(x,y);first=false;}else c.lineTo(x,y);}}
+    c.stroke();c.restore();
+  }
+  // Empfangssignal
+  c.lineWidth=2;c.lineJoin='round';
+  const seg=(ta,tb,col)=>{ta=Math.max(ta,t0,base);tb=Math.min(tb,tNow);if(tb<=ta)return;c.strokeStyle=col;c.beginPath();
+    const st=1/S*(r>200?2:1);for(let t=ta;;t+=st){const tt=Math.min(t,tb);const x=X(tt),y=Y(getY(tt));if(t===ta)c.moveTo(x,y);else c.lineTo(x,y);if(tt>=tb)break;}c.stroke();};
+  if(P.mode==='pattern'){
+    for(let j=Math.floor(t0-1.5-d);j<=tNow;j++){const a=chunk(j),b=chunk(j+1);if(!a||!b)continue;seg(j+.5+d,j+1.5+d,TYPE_COL[a.b*2+b.b]);}
+  }else seg(t0,tNow,'#ffd84d');
+  // aktueller Ausschnitt
+  if(lastCut&&r<=40){
+    const x1=X(lastCut.k-.5+lastCut.d),x2=X(lastCut.k+1.5+lastCut.d);
+    c.fillStyle='rgba(255,255,255,.06)';c.fillRect(x1,T,x2-x1,ph);
+    c.save();c.setLineDash([6,4]);c.strokeStyle='#fff';c.lineWidth=1.5;c.strokeRect(x1,T+1,x2-x1,ph-2);c.restore();
+    if(r<=8){c.font='12px system-ui';c.textAlign='left';c.fillStyle='#fff';c.fillText('Ausschnitt '+lastCut.it.id+' · Bits '+lastCut.it.bits,x1+5,T+ph-10);}
+  }
+  c.restore();
+  c.textAlign='right';c.fillStyle='#8b9bb0';c.font='12px system-ui';c.fillText('Zeit →',L+pw,T+ph+12);
+}
+
+const fmtT=['0','T/2','T','3T/2','2T'];
+function drawEye(now){
+  const c=ex;c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,eW,eH);
+  const X=w=>PX+w/2*PW,Y=v=>PY+(VMAX-v)/(2*VMAX)*PH;
+  c.fillStyle='#070a0e';c.fillRect(PX,PY,PW,PH);
+  c.strokeStyle='#18222d';c.lineWidth=1;
+  for(let i=0;i<=8;i++){const x=X(i/4);c.beginPath();c.moveTo(x,PY);c.lineTo(x,PY+PH);c.stroke();}
+  for(let v=-1.5;v<=1.51;v+=.5){c.beginPath();c.moveTo(PX,Y(v));c.lineTo(PX+PW,Y(v));c.stroke();}
+  if(dirty){renderImg();dirty=false;}
+  c.imageSmoothingEnabled=true;c.drawImage(offC,PX,PY,PW,PH);
+  dashLine(c,PX,Y(0),PX+PW,Y(0),[6,5],'rgba(255,255,255,.45)');
+  dashLine(c,X(1),PY,X(1),PY+PH,[6,5],'rgba(255,255,255,.45)');
+  c.font='12px system-ui';c.fillStyle='rgba(255,255,255,.7)';c.textAlign='left';c.textBaseline='bottom';
+  c.fillText('Entscheiderschwelle',PX+6,Y(0)-3);
+  c.textAlign='center';c.textBaseline='top';c.fillText('Abtastzeitpunkt',X(1),PY+4);
+  // neuester Ausschnitt hervorheben
+  const r=rate();
+  if(lastDep&&r<=20){const a=1-(now-lastDepT)/900;if(a>0){c.save();c.globalAlpha=a;c.strokeStyle='#fff';c.lineWidth=2;c.shadowColor='#fff';c.shadowBlur=8;c.beginPath();
+    for(let i=0;i<N;i++){const x=PX+i/(N-1)*PW,y=Y(lastDep.tr[i]);i?c.lineTo(x,y):c.moveTo(x,y);}c.stroke();c.restore();}}
+  // Messhilfen
+  if(P.measure&&st.n>5){
+    c.save();c.strokeStyle='#7df9ff';c.fillStyle='#7df9ff';c.lineWidth=2;c.font='600 13px system-ui';
+    const arrow=(x1,y1,x2,y2)=>{c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();const an=Math.atan2(y2-y1,x2-x1);
+      [[x2,y2,an],[x1,y1,an+Math.PI]].forEach(([x,y,a])=>{c.beginPath();c.moveTo(x,y);c.lineTo(x-9*Math.cos(a-.4),y-9*Math.sin(a-.4));c.lineTo(x-9*Math.cos(a+.4),y-9*Math.sin(a+.4));c.closePath();c.fill();});};
+    if(st.n1&&st.n0){const eh=st.min1-st.max0;
+      if(eh>0){const xa=X(1)+14;arrow(xa,Y(st.min1),xa,Y(st.max0));
+        dashLine(c,X(1)-40,Y(st.min1),X(1)+40,Y(st.min1),[3,3],'#7df9ff');dashLine(c,X(1)-40,Y(st.max0),X(1)+40,Y(st.max0),[3,3],'#7df9ff');
+        c.textAlign='left';c.textBaseline='middle';c.fillText('Augenhöhe '+eh.toFixed(2)+' V',xa+8,Y((st.min1+st.max0)/2)-12);}
+      else{c.textAlign='center';c.textBaseline='middle';c.fillStyle='#ff6b8b';c.fillText('Auge vertikal geschlossen!',X(1),Y(.45));}}
+    if(st.nc>2){const ew=1-(st.cmax-st.cmin);
+      if(ew>0){const ya=Y(0)+16;arrow(X(st.cmax-1),ya,X(st.cmin),ya);c.textAlign='center';c.textBaseline='top';c.fillText('Augenbreite '+ew.toFixed(2)+' T',X(1),ya+8);
+        c.fillStyle='rgba(125,249,255,.18)';c.fillRect(X(st.cmin),PY,X(st.cmax)-X(st.cmin),PH);c.fillRect(X(st.cmin-1),PY,X(st.cmax)-X(st.cmin),PH);}
+      else{c.textAlign='center';c.fillStyle='#ff6b8b';c.fillText('Auge horizontal geschlossen!',X(1),Y(-.45));}}
+    c.restore();
+    // Verteilung im Abtastzeitpunkt
+    const hx=PX+PW+10,hw=48;let mx=1;for(let i=0;i<HB;i++)mx=Math.max(mx,h1[i],h0[i]);
+    const bh=PH/HB;
+    for(let i=0;i<HB;i++){const y=PY+PH-(i+1)*bh;
+      if(h0[i]){c.fillStyle='#4ea1ff';c.fillRect(hx,y,h0[i]/mx*hw,Math.max(1,bh));}
+      if(h1[i]){c.fillStyle='#ffd84d';c.fillRect(hx,y,h1[i]/mx*hw,Math.max(1,bh));}}
+    dashLine(c,hx,Y(0),hx+hw,Y(0),[3,3],'rgba(255,255,255,.5)');
+    c.save();c.translate(hx+hw+12,PY+PH/2);c.rotate(-Math.PI/2);c.fillStyle='#8b9bb0';c.font='11px system-ui';c.textAlign='center';c.textBaseline='middle';
+    c.fillText('Verteilung bei Abtastung',0,0);c.restore();
+  }
+  // Achsen
+  c.fillStyle='#8b9bb0';c.font='12px system-ui';c.textAlign='right';c.textBaseline='middle';
+  [[1,'+1 V'],[0,'0 V'],[-1,'−1 V']].forEach(([v,s])=>c.fillText(s,PX-6,Y(v)));
+  c.textAlign='center';c.textBaseline='top';fmtT.forEach((s,i)=>c.fillText(s,X(i/2),PY+PH+5));
+  c.fillText('t (T = Bitdauer) – jeder Ausschnitt ist genau 2 T lang',PX+PW/2,PY+PH+21);
+  if(ring===0&&fliers.length===0){c.fillStyle='rgba(255,255,255,.5)';c.font='15px system-ui';c.textBaseline='middle';c.fillText('Hier entsteht das Auge …',PX+PW/2,PY+PH*.25);}
+}
+
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+function drawFly(now){
+  const c=fx;c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,fW,fH);
+  const dst={x:eOff.x+PX,y:eOff.y+PY,w:PW,h:PH},keep=[];
+  for(const f of fliers){
+    const p=(now-f.t0)/f.dur;
+    if(p>=1){deposit(f.it);continue;}
+    keep.push(f);const e=ease(Math.max(0,p)),L=(a,b)=>a+(b-a)*e;
+    const r={x:L(f.src.x,dst.x),y:L(f.src.y,dst.y),w:L(f.src.w,dst.w),h:L(f.src.h,dst.h)};
+    c.save();c.setLineDash([6,4]);c.strokeStyle='rgba(255,255,255,'+(0.8*(1-e)+0.15)+')';c.lineWidth=1.5;c.strokeRect(r.x,r.y,r.w,r.h);c.restore();
+    c.save();c.lineWidth=2.6;c.shadowBlur=10;c.lineJoin='round';
+    const pt=i=>[r.x+i/(N-1)*r.w,r.y+(VMAX-f.it.tr[i])/(2*VMAX)*r.h];
+    [[0,S,f.it.ta],[S,N-1,f.it.tb]].forEach(([a,b,ty])=>{const col=P.mode==='pattern'?TYPE_COL[ty]:'#ffd84d';c.strokeStyle=col;c.shadowColor=col;c.beginPath();
+      for(let i=a;i<=b;i++){const[x,y]=pt(i);i===a?c.moveTo(x,y):c.lineTo(x,y);}c.stroke();});
+    c.restore();
+  }
+  fliers=keep;
+}
+
+/* ---------- Messwerte ---------- */
+function updMeas(){
+  $('cnt').textContent=ring.toLocaleString('de-DE')+' Ausschnitte überlagert';
+  const f=(x,d)=>x.toFixed(d).replace('.',',');
+  const rows=[['Ausschnitte',ring.toLocaleString('de-DE')]];
+  if(st.n1&&st.n0){
+    const m1=st.s1/st.n1,m0=st.s0/st.n0,s1=Math.sqrt(Math.max(0,st.q1/st.n1-m1*m1)),s0=Math.sqrt(Math.max(0,st.q0/st.n0-m0*m0)),eh=st.min1-st.max0;
+    rows.push(['Augenhöhe',eh>0?f(eh,2)+' V ('+Math.round(eh/2*100)+' % von 2 V)':'geschlossen']);
+    if(st.nc>2){const pp=st.cmax-st.cmin,ew=1-pp,mc=st.sc/st.nc,rj=Math.sqrt(Math.max(0,st.qc/st.nc-mc*mc));
+      rows.push(['Augenbreite',ew>0?f(ew,2)+' T ('+Math.round(ew*100)+' %)':'geschlossen'],['Jitter Spitze–Spitze',f(pp,3)+' T'],['Jitter effektiv',f(rj,3)+' T']);}
+    rows.push(['Q-Faktor',s1+s0>1e-4?f((m1-m0)/(s1+s0),1):'∞ (rauschfrei)']);
+    rows.push(['Bitfehler',st.err+(st.err?' (BER ≈ '+(st.err/st.n).toExponential(1).replace('.',',')+')':'')]);
+  }
+  $('measBox').innerHTML=rows.map(r=>'<div>'+r[0]+'</div><div>'+r[1]+'</div>').join('');
+}
+
+/* ---------- Hauptschleife ---------- */
+let last=performance.now(),lastUI=0;
+function frame(now){
+  const dt=Math.min(.1,(now-last)/1000);last=now;
+  if(playing)tNow+=rate()*dt;
+  ensureGen();
+  const d=delay();let n=0;
+  while(nextTrace+1.5+d<=tNow&&n<3000){cutTrace(nextTrace++,(P.fly&&rate()<=3)||stepFly);stepFly=false;n++;}
+  trim();
+  if(PW){drawStream();drawFly(now);drawEye(now);}
+  if(now-lastUI>200){updMeas();lastUI=now;}
+  requestAnimationFrame(frame);
+}
+
+/* ---------- Bedienung ---------- */
+const fgToS=fg=>Math.round(Math.log(fg/.15)/Math.log(20)*100),sToFg=s=>.15*Math.pow(20,s/100);
+const speedFor=r=>Math.round(Math.log10(r/.3)/.0375);
+function labels(){
+  const r=rate();
+  $('speedV').textContent='≈ '+(r<10?r.toFixed(1).replace('.',','):Math.round(r))+' Bit/s'+(r<=3?' (Zeitlupe)':'');
+  $('fgV').textContent=P.fg.toFixed(2).replace('.',',');
+  $('noiseV').textContent=(P.noise*1000).toFixed(0)+' mV';
+  $('jitV').textContent=(P.jitter*100).toFixed(1).replace('.',',')+' % von T';
+}
+function syncControls(){
+  $('speed').value=P.speed;$('fg').value=fgToS(P.fg);$('noise').value=P.noise;$('jit').value=P.jitter;$('mode').value=P.mode;
+  $('ideal').checked=P.ideal;$('fly1').checked=P.fly;$('meas').checked=P.measure;$('auto').checked=P.autoclear;labels();
+}
+function chanChanged(){labels();rollback();if(P.autoclear)clearEye();}
+$('speed').oninput=e=>{P.speed=+e.target.value;labels();};
+$('fg').oninput=e=>{P.fg=sToFg(+e.target.value);chanChanged();};
+$('noise').oninput=e=>{P.noise=+e.target.value;chanChanged();};
+$('jit').oninput=e=>{P.jitter=+e.target.value;chanChanged();};
+$('mode').onchange=e=>{P.mode=e.target.value;dirty=true;};
+$('ideal').onchange=e=>P.ideal=e.target.checked;
+$('fly1').onchange=e=>P.fly=e.target.checked;
+$('meas').onchange=e=>P.measure=e.target.checked;
+$('auto').onchange=e=>P.autoclear=e.target.checked;
+function setPlay(p){playing=p;$('play').textContent=p?'⏸ Pause':'▶ Start';}
+$('play').onclick=()=>setPlay(!playing);
+function single(){setPlay(false);tNow=Math.max(tNow,nextTrace+1.5+delay()+1e-6);stepFly=P.fly;}
+$('step').onclick=single;
+$('turbo').onclick=()=>{const d=delay();for(let i=0;i<1000;i++){tNow=Math.max(tNow,nextTrace+1.5+d+1e-6);ensureGen();cutTrace(nextTrace++,false);if(i%100===0)trim();}};
+$('clr').onclick=clearEye;
+const fs=()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();};
+$('fs').onclick=fs;
+
+$('legend').innerHTML=TYPE_NAME.map((n,i)=>{const a=i>>1,b=i&1,ya=a?4:16,yb=b?4:16;
+  return '<div><svg width="38" height="20"><path d="M2 '+ya+' H16 L22 '+yb+' H36" fill="none" stroke="'+TYPE_COL[i]+'" stroke-width="2.5"/></svg>'+n+'</div>';}).join('');
+
+const STEPS=[
+ {n:'1 Bitstrom',p:{fg:3,noise:0,jitter:0,speed:speedFor(.8),mode:'pattern',ideal:true,measure:false,fly:true},
+  t:'1 · Vom Bitstrom zum Auge',
+  x:'Oben läuft ein zufälliger NRZ-Bitstrom (±1 V). Der Bittakt dient als Trigger: Für jedes Bit wird ein Stück von genau 2 Bitdauern (2 T) herausgeschnitten, von einer halben Bitdauer vor bis eineinhalb Bitdauern nach Bitbeginn. Alle Stücke werden unten an dieselbe Stelle gelegt, wie bei einem Oszilloskop mit unendlicher Nachleuchtdauer.',
+  a:'Jeder Ausschnitt enthält zwei Bitübergänge (Farben, siehe Legende). Wie viele verschiedene Verläufe kann ein Ausschnitt haben? Tipp: Jeder Ausschnitt wird durch 3 Bits bestimmt.'},
+ {n:'2 Bandbreite',p:{fg:.45,noise:0,jitter:0,speed:speedFor(1.5),mode:'pattern',ideal:true,measure:false,fly:true},
+  t:'2 · Bandbegrenzung → Intersymbolinterferenz',
+  x:'Ein realer Kanal (Leitung, Steckverbinder, Eingangskapazität) wirkt wie ein Tiefpass. Die Flanken werden flacher, und bei schnellen Wechseln (…0101…) erreicht das Signal seinen Endpegel nicht mehr. Der Verlauf hängt also von den Nachbarbits ab: Intersymbolinterferenz (ISI). Das Auge wird kleiner, obwohl kein Rauschen vorhanden ist.',
+  a:'Welche Bitfolge bildet die innere Kontur des Auges? Verringere f_g/f_Bit weiter: Ab welchem Wert ist das Auge geschlossen? Achte auch auf die Verzögerung zwischen Sende- und Empfangssignal.'},
+ {n:'3 Rauschen',p:{fg:.8,noise:.12,jitter:0,speed:speedFor(15),mode:'pattern',ideal:false,measure:true,fly:true},
+  t:'3 · Rauschen schließt das Auge vertikal',
+  x:'Überlagertes Rauschen verbreitert jede Linie zu einem Band. Entscheidend ist im Abtastzeitpunkt der Abstand zwischen dem tiefsten „1“-Verlauf und dem höchsten „0“-Verlauf: die Augenhöhe (vertikale Augenöffnung). Sie ist ein Maß für den Störabstand. Rechts siehst du, wie die Abtastwerte verteilt sind.',
+  a:'Wie ändert sich die Augenhöhe, wenn du das Rauschen verdoppelst? Wann überlappen sich die beiden Verteilungen rechts?'},
+ {n:'4 Jitter',p:{fg:.9,noise:.03,jitter:.06,speed:speedFor(15),mode:'pattern',ideal:false,measure:true,fly:true},
+  t:'4 · Jitter schließt das Auge horizontal',
+  x:'Jitter sind zeitliche Schwankungen der Signalflanken gegenüber dem idealen Takt. Die Kreuzungspunkte der Flanken werden breit (blaue Bereiche), das Auge wird seitlich schmaler. Die Augenbreite gibt an, wie viel zeitlichen Spielraum der Abtastzeitpunkt hat.',
+  a:'Bei welchem Jitter beträgt die Augenbreite nur noch etwa 50 % der Bitdauer? Warum ist es wichtig, genau in der Augenmitte abzutasten?'},
+ {n:'5 Realer Kanal',p:{fg:.55,noise:.08,jitter:.035,speed:speedFor(450),mode:'heat',ideal:false,measure:true,fly:false},
+  t:'5 · Realer Kanal und Auswertung',
+  x:'Bandbegrenzung, Rauschen und Jitter wirken zusammen. Die Farbskala zeigt, wo die Verläufe besonders häufig liegen. Der Empfänger tastet idealerweise in der Augenmitte ab und entscheidet mit der Schwelle bei 0 V. Fällt ein Abtastwert auf die falsche Seite der Schwelle, entsteht ein Bitfehler.',
+  a:'Erhöhe das Rauschen, bis Bitfehler gezählt werden. Beschreibe das Auge in diesem Zustand. Mit welchen Maßnahmen ließe sich die Übertragung verbessern?'},
+ {n:'Frei',p:null,
+  t:'Freies Experimentieren',
+  x:'Alle Regler sind frei einstellbar. Mit „+1000“ baust du sofort ein dichtes Auge auf, mit „Einzeln“ fliegt genau ein Ausschnitt ins Diagramm.',
+  a:'Stelle ein Auge her, das gerade noch fehlerfrei arbeitet. Notiere f_g/f_Bit, Rauschen, Jitter, Augenhöhe und Augenbreite.'}
+];
+$('steps').innerHTML=STEPS.map((s,i)=>'<button data-i="'+i+'">'+s.n+'</button>').join('');
+function applyStep(i){
+  const s=STEPS[i];if(s.p)Object.assign(P,s.p);
+  document.querySelectorAll('#steps button').forEach((b,j)=>b.classList.toggle('on',i===j));
+  $('exT').textContent=s.t;$('exP').textContent=s.x;$('exA').textContent=s.a;
+  syncControls();dirty=true;
+  if(s.p){rollback();clearEye();setPlay(true);}
+}
+$('steps').onclick=e=>{const b=e.target.closest('button');if(b)applyStep(+b.dataset.i);};
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='SELECT')return;
+  if(e.key===' '){e.preventDefault();if(document.activeElement.blur)document.activeElement.blur();setPlay(!playing);}
+  else if(e.key==='ArrowRight'&&e.target.type!=='range'){e.preventDefault();single();}
+  else if(e.key==='c'||e.key==='C')clearEye();
+  else if(e.key==='f'||e.key==='F')fs();
+  else if(e.key>='1'&&e.key<='6')applyStep(+e.key-1);
+});
+
+resize();applyStep(0);requestAnimationFrame(frame);
+</script>
+</body>
+</html>
